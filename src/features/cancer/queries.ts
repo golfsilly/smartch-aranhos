@@ -32,7 +32,10 @@ export type CancerPatient = {
   fullName: string;
   phone: string | null;
   lastVisit: string;
+  lastHomeVisit: string | null;
   pdx: string | null;
+  pttypeName: string | null;
+  address: string | null;
   area: string | null;
   healthCenter: string | null;
   deceased: boolean;
@@ -41,7 +44,8 @@ export type CancerPatient = {
 };
 
 type PatientRow = RowDataPacket &
-  Omit<CancerPatient, "deceased" | "hasCommunityService" | "homeVisitCount"> & {
+  Omit<CancerPatient, "deceased" | "hasCommunityService" | "homeVisitCount" | "lastHomeVisit"> & {
+    lastHomeVisit: string | Date | null;
     deceased: number;
     hasCommunityService: number;
     homeVisitCount: number | string;
@@ -70,7 +74,7 @@ const patientArea = `(SELECT th.full_name FROM thaiaddress th
 const patientHealthCenter = `(SELECT zn.rpst_name FROM zbm_rpst zr
   JOIN zbm_rpst_name zn ON zn.rpst_id = zr.rpst_id
   WHERE zr.chwpart = pt.chwpart AND zr.amppart = pt.amppart
-    AND zr.tmbpart = pt.tmbpart AND zr.moopart = pt.moopart
+    AND zr.tmbpart = pt.tmbpart AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
   ORDER BY zr.rpst_id, zn.rpst_name LIMIT 1)`;
 
 function buildPatientConditions(
@@ -92,7 +96,7 @@ function buildPatientConditions(
       WHERE zr.chwpart = pt.chwpart
         AND zr.amppart = pt.amppart
         AND zr.tmbpart = pt.tmbpart
-        AND zr.moopart = pt.moopart
+        AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
         AND CAST(zr.rpst_id AS CHAR) = ?
     )`);
     params.push(filters.healthCenterId);
@@ -132,7 +136,7 @@ export async function getCancerCountsByHealthCenter(
     >(
       `SELECT
         COALESCE(CAST(zn.rpst_id AS CHAR), '') AS id,
-        COALESCE(NULLIF(TRIM(zn.rpst_name), ''), 'ไม่ระบุ รพ.สต.') AS name,
+        COALESCE(NULLIF(TRIM(zn.rpst_name), ''), 'นอกเขตบริการ') AS name,
         COUNT(DISTINCT matched.hn) AS count
       FROM (
         SELECT DISTINCT ov.hn
@@ -145,12 +149,12 @@ export async function getCancerCountsByHealthCenter(
         ON zr.chwpart = pt.chwpart
         AND zr.amppart = pt.amppart
         AND zr.tmbpart = pt.tmbpart
-        AND zr.moopart = pt.moopart
+        AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
       LEFT JOIN zbm_rpst_name zn ON zn.rpst_id = zr.rpst_id
       ${whereClause}
       GROUP BY
         COALESCE(CAST(zn.rpst_id AS CHAR), ''),
-        COALESCE(NULLIF(TRIM(zn.rpst_name), ''), 'ไม่ระบุ รพ.สต.')
+        COALESCE(NULLIF(TRIM(zn.rpst_name), ''), 'นอกเขตบริการ')
       ORDER BY count DESC, name ASC`,
       [filters.startDate, filters.endDate, ...params],
     );
@@ -210,6 +214,12 @@ export async function searchCancerPatients(filters: CancerFilters, page: number)
           ORDER BY ov.vn DESC
           LIMIT 1
         ) AS pdx,
+        NULLIF(TRIM(pp.name), '') AS pttypeName,
+        NULLIF(TRIM(CONCAT_WS(' ',
+          NULLIF(TRIM(pt.addrpart), ''),
+          IF(NULLIF(TRIM(pt.moopart), '') IS NOT NULL, CONCAT('หมู่ ', TRIM(pt.moopart)), NULL),
+          ${patientArea}
+        )), '') AS address,
         ${patientArea} AS area,
         ${patientHealthCenter} AS healthCenter,
         (COALESCE(pt.death, '') = 'Y') AS deceased,
@@ -226,7 +236,13 @@ export async function searchCancerPatients(filters: CancerFilters, page: number)
           FROM vn_stat ov
           JOIN ovst_community_service oc ON oc.vn = ov.vn AND ${communityServiceTypes}
           WHERE ov.hn = matched.hn
-        ) AS homeVisitCount
+        ) AS homeVisitCount,
+        (
+          SELECT MAX(COALESCE(DATE(oc.entry_datetime), ov.vstdate))
+          FROM vn_stat ov
+          JOIN ovst_community_service oc ON oc.vn = ov.vn AND ${communityServiceTypes}
+          WHERE ov.hn = matched.hn
+        ) AS lastHomeVisit
       FROM (
         SELECT candidates.hn, candidates.lastVisit
         FROM (
@@ -242,6 +258,7 @@ export async function searchCancerPatients(filters: CancerFilters, page: number)
         LIMIT ? OFFSET ?
       ) matched
       JOIN patient pt ON pt.hn = matched.hn
+      LEFT JOIN pttype pp ON pp.pttype = pt.pttype
       ORDER BY matched.lastVisit DESC, matched.hn`,
       [
         ...dates,
@@ -255,8 +272,14 @@ export async function searchCancerPatients(filters: CancerFilters, page: number)
     return {
       patients: rows
         .slice(0, cancerSearchPageSize)
-        .map(({ deceased, hasCommunityService, homeVisitCount, ...patient }) => ({
+        .map(({ deceased, hasCommunityService, homeVisitCount, lastHomeVisit, ...patient }) => ({
           ...patient,
+          lastHomeVisit:
+            lastHomeVisit instanceof Date
+              ? lastHomeVisit.toISOString().slice(0, 10)
+              : lastHomeVisit
+                ? String(lastHomeVisit).slice(0, 10)
+                : null,
           deceased: Number(deceased) === 1,
           hasCommunityService: Number(hasCommunityService) === 1,
           homeVisitCount: Number(homeVisitCount),

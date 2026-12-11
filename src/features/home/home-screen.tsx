@@ -71,7 +71,8 @@ const careWorkflowSteps = [
 const securityBadges = [
   {
     title: "MOPH Provider ID",
-    description: "รองรับการยืนยันตัวตนบุคลากรสาธารณสุข กระทรวงสาธารณสุข (Health ID / Provider ID)",
+    description:
+      "รองรับการยืนยันตัวตนบุคลากรสาธารณสุข กระทรวงสาธารณสุข (Health ID / Provider ID)",
     icon: Fingerprint,
   },
   {
@@ -292,7 +293,7 @@ export function HomeScreen() {
                     className="size-5 rounded-full bg-white object-contain p-0.5"
                   />
                   <span className="text-xs font-semibold text-white">
-                    โรงพยาบาลอรัญประเทศ · สังกัดกระทรวงสาธารณสุข
+                    โรงพยาบาลอรัญประเทศ · กระทรวงสาธารณสุข
                   </span>
                 </div>
               </div>

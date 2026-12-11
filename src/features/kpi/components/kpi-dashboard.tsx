@@ -47,6 +47,7 @@ import type {
   KpiStatus,
 } from "../types";
 import { KpiMonthlyTrendChart, KpiRpstCoverageChart } from "./kpi-charts";
+import { KpiDetailDialog } from "./kpi-detail-dialog";
 
 const inputClass =
   "h-13 w-full min-w-0 rounded-xl border border-primary/15 bg-card px-3 text-base outline-none transition-colors hover:border-primary/30 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 sm:text-sm";
@@ -203,6 +204,9 @@ function KpiPendingSkeleton() {
 }
 
 function IndicatorTable({ data }: { data: KpiDashboardData }) {
+  const [selectedIndicator, setSelectedIndicator] =
+    useState<KpiIndicator | null>(null);
+
   const columns = useMemo<DataTableColumnDef<KpiIndicator>[]>(
     () => [
       {
@@ -331,13 +335,13 @@ function IndicatorTable({ data }: { data: KpiDashboardData }) {
         meta: { label: "เปิดดู", align: "right" },
         header: "เปิดดู",
         cell: ({ row }) => (
-          <Link
-            href={row.original.href}
+          <button
+            type="button"
+            onClick={() => setSelectedIndicator(row.original)}
             className="inline-flex items-center gap-1 rounded-lg border border-primary/15 bg-background px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-muted"
           >
-            ดู
-            <ArrowUpRight aria-hidden="true" className="size-3.5" />
-          </Link>
+            รายละเอียด
+          </button>
         ),
       },
     ],
@@ -378,6 +382,7 @@ function IndicatorTable({ data }: { data: KpiDashboardData }) {
         columns={columns}
         data={data.indicators}
         defaultPageSize={10}
+        initialColumnVisibility={{ category: false }}
         minTableWidthClass="min-w-[62rem]"
         searchPlaceholder="ค้นหารหัส KPI, ชื่อตัวชี้วัด หรือรหัสโรค…"
         facetFilters={facetFilters}
@@ -405,6 +410,11 @@ function IndicatorTable({ data }: { data: KpiDashboardData }) {
             </Button>
           </div>
         }
+      />
+      <KpiDetailDialog
+        indicator={selectedIndicator}
+        data={data}
+        onClose={() => setSelectedIndicator(null)}
       />
     </div>
   );
@@ -939,13 +949,12 @@ export function KpiDashboard({
                 onChange={(event) => setHealthCenterId(event.target.value)}
                 className={`${inputClass} appearance-none pe-9`}
               >
-                <option value="all">ทุกหน่วยบริการ (ภาพรวมโรงพยาบาล)</option>
+                <option value="all">ทุกหน่วยบริการ (เฉพาะในเขตบริการ)</option>
                 {healthCenters.map((unit) => (
                   <option key={unit.id} value={unit.id}>
                     {unit.name}
                   </option>
                 ))}
-                <option value="none">นอกเขตบริการ / ไม่ระบุ รพ.สต.</option>
               </select>
               <ChevronDown
                 aria-hidden="true"

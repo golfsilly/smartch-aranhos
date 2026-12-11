@@ -71,7 +71,7 @@ export async function loadHomeVisits(
         resource: "palliative",
         targetHn: result.patient.hn,
         targetLabel: result.patient.fullName,
-        detail: `ดูประวัติเยี่ยมบ้าน (${filter === "family" ? "Z718 Family meeting" : "ทั้งหมด"})`,
+        detail: `ดูประวัติเยี่ยมบ้าน (${filter === "family" ? "Z718 Advance Care Planning" : "ทั้งหมด"})`,
         actor: {
           id: session.user.id,
           name: session.user.name || session.user.email,

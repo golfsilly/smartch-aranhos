@@ -213,7 +213,7 @@ export async function getOverdueHomeVisits(
       WHERE zr.chwpart = pt.chwpart
         AND zr.amppart = pt.amppart
         AND zr.tmbpart = pt.tmbpart
-        AND zr.moopart = pt.moopart
+        AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
         AND CAST(zr.rpst_id AS CHAR) = ?
     )`;
     params.push(filters.healthCenterId);
@@ -236,7 +236,7 @@ export async function getOverdueHomeVisits(
           WHERE zr.chwpart = pt.chwpart
             AND zr.amppart = pt.amppart
             AND zr.tmbpart = pt.tmbpart
-            AND zr.moopart = pt.moopart
+            AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
           ORDER BY zr.rpst_id, zn.rpst_name
           LIMIT 1
         ) AS healthCenter,
@@ -384,7 +384,7 @@ export async function getOverdueHomeVisits(
       fullName: raw.fullName?.trim() || "ไม่ระบุชื่อ",
       age: ageNum !== null && Number.isFinite(ageNum) ? ageNum : null,
       phone,
-      healthCenter: raw.healthCenter?.trim() || "นอกเขต / ไม่ระบุ รพ.สต.",
+      healthCenter: raw.healthCenter?.trim() || "นอกเขตบริการ",
       area: raw.area?.trim() || null,
       lastVisit: toIsoDate(raw.lastVisit),
       pdx: raw.pdx?.trim() || null,
@@ -458,7 +458,7 @@ export async function getMissedAppointments(
       WHERE zr.chwpart = pt.chwpart
         AND zr.amppart = pt.amppart
         AND zr.tmbpart = pt.tmbpart
-        AND zr.moopart = pt.moopart
+        AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
         AND CAST(zr.rpst_id AS CHAR) = ?
     )`;
     params.push(filters.healthCenterId);
@@ -484,7 +484,7 @@ export async function getMissedAppointments(
           WHERE zr.chwpart = pt.chwpart
             AND zr.amppart = pt.amppart
             AND zr.tmbpart = pt.tmbpart
-            AND zr.moopart = pt.moopart
+            AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
           ORDER BY zr.rpst_id, zn.rpst_name
           LIMIT 1
         ) AS healthCenter,
@@ -576,7 +576,7 @@ export async function getMissedAppointments(
       fullName: raw.fullName?.trim() || "ไม่ระบุชื่อ",
       age: ageNum !== null && Number.isFinite(ageNum) ? ageNum : null,
       phone,
-      healthCenter: raw.healthCenter?.trim() || "นอกเขต / ไม่ระบุ รพ.สต.",
+      healthCenter: raw.healthCenter?.trim() || "นอกเขตบริการ",
       nextDate: toIsoDate(raw.nextDate),
       nextTime: raw.nextTime?.trim() || null,
       daysOverdue,

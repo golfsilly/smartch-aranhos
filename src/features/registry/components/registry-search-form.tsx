@@ -59,6 +59,7 @@ export function RegistrySearchForm({
   const [term, setTerm] = useState("");
   const [healthCenterId, setHealthCenterId] = useState("all");
   const [status, setStatus] = useState(lockedStatus ?? "all");
+  const [selectedRpst, setSelectedRpst] = useState<string | null>(null);
 
   const [{ result, failure }, searchAction, pending] = useActionState(
     async (
@@ -67,7 +68,10 @@ export function RegistrySearchForm({
     ): Promise<SearchViewState> => {
       try {
         const response = await onSearch(submission);
-        if (response.status === "success") return { result: response };
+        if (response.status === "success") {
+          setSelectedRpst(null);
+          return { result: response };
+        }
         return {
           result: previous.result,
           failure: { message: response.message, submission },
@@ -166,7 +170,7 @@ export function RegistrySearchForm({
                     {unit.name}
                   </option>
                 ))}
-                <option value="none">นอกเขตบริการ / ไม่ระบุ รพ.สต.</option>
+                <option value="none">นอกเขตบริการ</option>
               </select>
               <ChevronDown
                 aria-hidden="true"
@@ -275,12 +279,16 @@ export function RegistrySearchForm({
             endDate={result.filters.endDate}
             title={chartTitle}
             emptyMessage={chartEmptyMessage}
+            selectedName={selectedRpst}
+            onSelectName={setSelectedRpst}
           />
           <RegistrySearchResults
             result={result}
             loadVisits={onLoadVisits}
             pdxBadgeClassName={pdxBadgeClassName}
             hideStatusFilter={Boolean(lockedStatus)}
+            selectedHealthCenter={selectedRpst}
+            onClearHealthCenter={() => setSelectedRpst(null)}
           />
         </>
       )}

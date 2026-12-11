@@ -43,7 +43,15 @@ export function SearchForm({
   const [term, setTerm] = useState("");
   const [healthCenterId, setHealthCenterId] = useState("all");
   const [status, setStatus] = useState("all");
-  const [{ result, failure }, searchAction, pending] = useActionState(submitSearch, {});
+  const [selectedRpst, setSelectedRpst] = useState<string | null>(null);
+  const [{ result, failure }, searchAction, pending] = useActionState(
+    async (previous: SearchViewState, submission: FormData) => {
+      const next = await submitSearch(previous, submission);
+      if (next.result && next.result !== previous.result) setSelectedRpst(null);
+      return next;
+    },
+    {},
+  );
 
   function resetFilters() {
     setDates(months.current);
@@ -152,8 +160,14 @@ export function SearchForm({
             endDate={result.filters.endDate}
             title="กราฟแท่งแสดงข้อมูลทะเบียนผู้ป่วยประคับประคองแยกตาม รพ.สต."
             emptyMessage="ไม่พบข้อมูลผู้ป่วยประคับประคองสำหรับแสดงกราฟในช่วงเงื่อนไขที่เลือก"
+            selectedName={selectedRpst}
+            onSelectName={setSelectedRpst}
           />
-          <SearchResults result={result} />
+          <SearchResults
+            result={result}
+            selectedHealthCenter={selectedRpst}
+            onClearHealthCenter={() => setSelectedRpst(null)}
+          />
         </>
       )}
       {!pending && !result && !failure && <SearchStart />}

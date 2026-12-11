@@ -64,7 +64,9 @@ export function HomeVisitSheetClient({
       targetLabel: data.emr.patient.name,
       detail: `พิมพ์ใบส่งต่อเยี่ยมบ้าน รพ.สต.${data.healthCenter ? ` (${data.healthCenter})` : ""}${showFullCid ? " · แสดง CID เต็ม" : ""}`,
     });
-    toast.success("เปิดหน้าต่างพิมพ์ใบส่งต่อเยี่ยมบ้าน (A4) และบันทึก Audit Log แล้ว");
+    toast.success(
+      "เปิดหน้าต่างพิมพ์ใบส่งต่อเยี่ยมบ้าน (A4) และบันทึก Audit Log แล้ว",
+    );
     window.print();
   }
 
@@ -81,15 +83,13 @@ export function HomeVisitSheetClient({
                 พิมพ์ใบสรุปข้อมูลส่งต่อเยี่ยมบ้าน (รพ.สต.)
               </h1>
               <p className="text-xs text-muted-foreground sm:text-sm">
-                ระบุเลข HN เพื่อดึงข้อมูลประวัติการรักษา ยาล่าสุด ผล Lab ประวัติแพ้ยา และบันทึกเยี่ยมบ้านจาก HOSxP จัดรูปแบบพร้อมพิมพ์ A4
+                ระบุเลข HN เพื่อดึงข้อมูลประวัติการรักษา ยาล่าสุด ผล Lab
+                ประวัติแพ้ยา และบันทึกเยี่ยมบ้านจาก HOSxP จัดรูปแบบพร้อมพิมพ์ A4
               </p>
             </div>
           </div>
 
-          <form
-            onSubmit={handleLookup}
-            className="mt-5 flex flex-wrap gap-2.5"
-          >
+          <form onSubmit={handleLookup} className="mt-5 flex flex-wrap gap-2.5">
             <input
               type="text"
               value={hnInput}
@@ -121,7 +121,9 @@ export function HomeVisitSheetClient({
   const { emr } = data;
   const { patient, safetySignals, visits, visitDetails } = emr;
   const latestVisit = visits[0] ?? null;
-  const latestDetail = latestVisit ? visitDetails[latestVisit.vn] ?? null : null;
+  const latestDetail = latestVisit
+    ? (visitDetails[latestVisit.vn] ?? null)
+    : null;
   const latestScreening = latestDetail?.screening ?? null;
   const latestDiagnoses = latestDetail?.diagnoses ?? [];
   const latestMedications = latestVisit?.medications ?? [];
@@ -158,6 +160,7 @@ export function HomeVisitSheetClient({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button
+              nativeButton={false}
               render={
                 <Link
                   href={`/patient-emr?q=${encodeURIComponent(patient.hn)}`}
@@ -240,20 +243,18 @@ export function HomeVisitSheetClient({
         <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-800 pb-3">
           <div className="space-y-0.5">
             <p className="text-xs font-semibold tracking-wide text-slate-600">
-              โรงพยาบาลอรัญประเทศ · กลุ่มงานเวชกรรมสังคม (Smart Community Health)
+              โรงพยาบาลอรัญประเทศ · กลุ่มงานการพยาบาลชุมชน (Smart Community
+              Health)
             </p>
             <h1 className="text-lg font-bold tracking-tight text-slate-950 sm:text-xl">
               ใบสรุปข้อมูลผู้ป่วยส่งต่อเยี่ยมบ้าน (Home Visit Referral Summary)
             </h1>
             <p className="text-xs text-slate-600">
-              ข้อมูลอ้างอิงจากระบบ HOSxP (Read-Only) · วันที่พิมพ์:{" "}
+              ข้อมูลอ้างอิงจากระบบ HOSxP · วันที่พิมพ์:{" "}
               <strong>{formatBuddhistDate(data.printedDate)}</strong>
             </p>
           </div>
           <div className="rounded-lg border-2 border-slate-900 px-3 py-1.5 text-right">
-            <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-slate-600">
-              Hospital Number
-            </p>
             <p className="text-lg font-extrabold tracking-tight text-slate-950 tabular-nums">
               HN {patient.hn}
             </p>
@@ -264,7 +265,7 @@ export function HomeVisitSheetClient({
         <section className="mt-4 space-y-2">
           <h2 className="flex items-center gap-1.5 border-b border-slate-200 pb-1 text-xs font-bold uppercase tracking-wide text-slate-800">
             <FileHeart className="size-3.5" aria-hidden="true" />
-            1. ข้อมูลพื้นฐานผู้ป่วยและหน่วยบริการรับผิดชอบ
+            1. ข้อมูลพื้นฐานผู้ป่วย
           </h2>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-3">
             <div className="col-span-2 sm:col-span-2">
@@ -305,7 +306,9 @@ export function HomeVisitSheetClient({
             </div>
             <div>
               <span className="text-slate-500">สิทธิการรักษา: </span>
-              <strong>{data.pttypeName || latestScreening?.coverage || "-"}</strong>
+              <strong>
+                {data.pttypeName || latestScreening?.coverage || "-"}
+              </strong>
             </div>
             <div>
               <span className="text-slate-500">ญาติ / ผู้ติดต่อ: </span>
@@ -343,7 +346,8 @@ export function HomeVisitSheetClient({
           ) : (
             <div className="rounded-lg border border-emerald-600/40 bg-emerald-50/50 px-3.5 py-2 text-xs text-emerald-900">
               <strong>ประวัติแพ้ยา / ADR:</strong>{" "}
-              ไม่พบประวัติการแพ้ยาที่บันทึกในระบบ HOSxP (กรุณาสอบถามผู้ป่วยและญาติซ้ำทุกครั้งก่อนให้ยา)
+              ไม่พบประวัติการแพ้ยาที่บันทึกในระบบ HOSxP
+              (กรุณาสอบถามผู้ป่วยและญาติซ้ำทุกครั้งก่อนให้ยา)
             </div>
           )}
         </section>
@@ -359,7 +363,9 @@ export function HomeVisitSheetClient({
               <div className="space-y-1">
                 <p>
                   <span className="text-slate-500">วันที่รับบริการ: </span>
-                  <strong>{formatBuddhistDate(latestVisit.date)}</strong> (VN{" "}
+                  <strong>
+                    {formatBuddhistDate(latestVisit.date)}
+                  </strong> (VN{" "}
                   <span className="tabular-nums">{latestVisit.vn}</span>)
                 </p>
                 {latestScreening?.chiefComplaint && (
@@ -458,7 +464,10 @@ export function HomeVisitSheetClient({
           <h2 className="flex items-center gap-1.5 border-b border-slate-200 pb-1 text-xs font-bold uppercase tracking-wide text-slate-800">
             <Pill className="size-3.5" aria-hidden="true" />
             4. รายการยาล่าสุดที่ได้รับ ({latestMedications.length} รายการ
-            {latestVisit ? ` · วันที่ ${formatBuddhistDate(latestVisit.date)}` : ""})
+            {latestVisit
+              ? ` · วันที่ ${formatBuddhistDate(latestVisit.date)}`
+              : ""}
+            )
           </h2>
           {latestMedications.length === 0 ? (
             <p className="text-xs text-slate-500">
@@ -476,7 +485,9 @@ export function HomeVisitSheetClient({
                       {idx + 1}. {med.title}
                     </p>
                     {med.detail && (
-                      <p className="text-[0.7rem] text-slate-600">{med.detail}</p>
+                      <p className="text-[0.7rem] text-slate-600">
+                        {med.detail}
+                      </p>
                     )}
                   </div>
                   {med.quantity !== null && (
@@ -531,11 +542,13 @@ export function HomeVisitSheetClient({
         <section className="mt-4 space-y-1.5">
           <h2 className="flex items-center gap-1.5 border-b border-slate-200 pb-1 text-xs font-bold uppercase tracking-wide text-slate-800">
             <House className="size-3.5" aria-hidden="true" />
-            6. ประวัติการเยี่ยมบ้านล่าสุด ({data.recentHomeVisits.length} ครั้งล่าสุด)
+            6. ประวัติการเยี่ยมบ้านล่าสุด ({data.recentHomeVisits.length}{" "}
+            ครั้งล่าสุด)
           </h2>
           {data.recentHomeVisits.length === 0 ? (
             <p className="text-xs text-slate-500">
-              ยังไม่พบประวัติการเยี่ยมบ้านในระบบ HOSxP (เป็นการส่งต่อเยี่ยมบ้านครั้งแรก)
+              ยังไม่พบประวัติการเยี่ยมบ้านในระบบ HOSxP
+              (เป็นการส่งต่อเยี่ยมบ้านครั้งแรก)
             </p>
           ) : (
             <div className="space-y-1.5">
@@ -547,7 +560,9 @@ export function HomeVisitSheetClient({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-bold text-slate-900">
                       วันที่ {formatBuddhistDate(visit.visitDate)}
-                      {visit.staffName ? ` · ผู้เยี่ยม: ${visit.staffName}` : ""}
+                      {visit.staffName
+                        ? ` · ผู้เยี่ยม: ${visit.staffName}`
+                        : ""}
                     </p>
                     <div className="flex flex-wrap gap-1.5 text-[0.6875rem] font-semibold">
                       {visit.pps && (
@@ -574,7 +589,9 @@ export function HomeVisitSheetClient({
                   </div>
                   {(visit.chiefComplaint || visit.history) && (
                     <p className="mt-1 line-clamp-2 text-[0.72rem] text-slate-700">
-                      {visit.chiefComplaint ? `CC: ${visit.chiefComplaint} · ` : ""}
+                      {visit.chiefComplaint
+                        ? `CC: ${visit.chiefComplaint} · `
+                        : ""}
                       {visit.history}
                     </p>
                   )}
@@ -593,7 +610,8 @@ export function HomeVisitSheetClient({
         <section className="mt-5 space-y-3 border-t border-slate-300 pt-3 text-xs">
           <div>
             <p className="font-bold text-slate-800">
-              บันทึกผลการติดตามเยี่ยมบ้าน (สำหรับเจ้าหน้าที่ รพ.สต. / อสม. บันทึกและตอบกลับ):
+              บันทึกผลการติดตามเยี่ยมบ้าน (สำหรับเจ้าหน้าที่ รพ.สต. / อสม.
+              บันทึกและตอบกลับ):
             </p>
             <div className="mt-2 space-y-3.5">
               <div className="border-b border-dotted border-slate-400 pb-3" />
@@ -604,17 +622,27 @@ export function HomeVisitSheetClient({
 
           <div className="grid grid-cols-2 gap-8 pt-4 text-center">
             <div className="space-y-1">
-              <p>ลงชื่อ ....................................................... ผู้ส่งต่อข้อมูล</p>
+              <p>
+                ลงชื่อ .......................................................
+                ผู้ส่งต่อข้อมูล
+              </p>
               <p className="font-semibold">({staffName})</p>
               <p className="text-[0.7rem] text-slate-600">
-                โรงพยาบาลอรัญประเทศ · วันที่ {formatBuddhistDate(data.printedDate)}
+                โรงพยาบาลอรัญประเทศ · วันที่{" "}
+                {formatBuddhistDate(data.printedDate)}
               </p>
             </div>
             <div className="space-y-1">
-              <p>ลงชื่อ ....................................................... ผู้รับเยี่ยมบ้าน</p>
-              <p className="font-semibold">(.......................................................)</p>
+              <p>
+                ลงชื่อ .......................................................
+                ผู้รับเยี่ยมบ้าน
+              </p>
+              <p className="font-semibold">
+                (.......................................................)
+              </p>
               <p className="text-[0.7rem] text-slate-600">
-                {data.healthCenter || "หน่วยบริการปฐมภูมิ (รพ.สต.)"} · วันที่ ......../......../........
+                {data.healthCenter || "หน่วยบริการปฐมภูมิ (รพ.สต.)"} · วันที่
+                ......../......../........
               </p>
             </div>
           </div>

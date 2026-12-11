@@ -80,3 +80,13 @@ export type KpiDashboardData = {
   cohorts: KpiCohortRow[];
   ctSummary: KpiCtSummary;
 };
+
+export type KpiIndicatorPatientRow = {
+  hn: string;
+  fullName: string;
+  phone: string | null;
+  healthCenter: string;
+  lastVisit: string;
+  met: boolean;
+  metLabel: string;
+};

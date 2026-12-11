@@ -15,6 +15,7 @@ import type {
   KpiDashboardData,
   KpiFilters,
   KpiIndicator,
+  KpiIndicatorPatientRow,
   KpiMonthlyPoint,
   KpiRpstRow,
   KpiStatus,
@@ -111,32 +112,30 @@ function buildHealthCenterCondition(healthCenterId: string): {
   sql: string;
   params: string[];
 } {
-  if (healthCenterId === "none") {
-    return {
-      sql: `AND NOT EXISTS (
-        SELECT 1 FROM zbm_rpst zr_f
-        WHERE zr_f.chwpart = pt.chwpart
-          AND zr_f.amppart = pt.amppart
-          AND zr_f.tmbpart = pt.tmbpart
-          AND zr_f.moopart = pt.moopart
-      )`,
-      params: [],
-    };
-  }
-  if (healthCenterId && healthCenterId !== "all") {
+  if (healthCenterId && healthCenterId !== "all" && healthCenterId !== "none") {
     return {
       sql: `AND EXISTS (
         SELECT 1 FROM zbm_rpst zr_f
         WHERE zr_f.chwpart = pt.chwpart
           AND zr_f.amppart = pt.amppart
           AND zr_f.tmbpart = pt.tmbpart
-          AND zr_f.moopart = pt.moopart
+          AND LPAD(TRIM(zr_f.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
           AND CAST(zr_f.rpst_id AS CHAR) = ?
       )`,
       params: [healthCenterId],
     };
   }
-  return { sql: "", params: [] };
+  // Default: strictly in-catchment patients only (exclude นอกเขตบริการ from KPI)
+  return {
+    sql: `AND EXISTS (
+      SELECT 1 FROM zbm_rpst zr_f
+      WHERE zr_f.chwpart = pt.chwpart
+        AND zr_f.amppart = pt.amppart
+        AND zr_f.tmbpart = pt.tmbpart
+        AND LPAD(TRIM(zr_f.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
+    )`,
+    params: [],
+  };
 }
 
 function calcRate(numerator: number, denominator: number): number | null {
@@ -288,14 +287,14 @@ export async function getKpiDashboardData(
           MAX(${registryDefs[6].diagnosisSql}) AS psychiatry,
           MAX((${palliativeDef.diagnosisSql}) AND 'Z718' IN (${diagnosisColumns})) AS palliativeFamily,
           COALESCE(CAST(MAX(zr.rpst_id) AS CHAR), '') AS rpstId,
-          COALESCE(NULLIF(TRIM(MAX(zn.rpst_name)), ''), 'ไม่ระบุ รพ.สต.') AS rpstName
+          COALESCE(NULLIF(TRIM(MAX(zn.rpst_name)), ''), 'นอกเขตบริการ') AS rpstName
         FROM vn_stat ov
         JOIN patient pt ON pt.hn = ov.hn
         LEFT JOIN zbm_rpst zr
           ON zr.chwpart = pt.chwpart
          AND zr.amppart = pt.amppart
          AND zr.tmbpart = pt.tmbpart
-         AND zr.moopart = pt.moopart
+         AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
         LEFT JOIN zbm_rpst_name zn ON zn.rpst_id = zr.rpst_id
         WHERE ov.vstdate BETWEEN ? AND ?
           AND (${anyTargetSql})
@@ -492,7 +491,7 @@ export async function getKpiDashboardData(
   >();
 
   for (const hn of overallTargetHns) {
-    const unit = rpstByHn.get(hn) ?? { id: "", name: "ไม่ระบุ รพ.สต." };
+    const unit = rpstByHn.get(hn) ?? { id: "", name: "นอกเขตบริการ" };
     const key = `${unit.id}::${unit.name}`;
     let bucket = rpstBuckets.get(key);
     if (!bucket) {
@@ -631,9 +630,9 @@ export async function getKpiDashboardData(
       id: "palliative-family-meeting",
       code: "KPI-08",
       category: "คุณภาพการดูแลประคับประคอง",
-      title: "อัตราการจัดทำ Family Meeting (Z718) ในผู้ป่วยประคับประคอง",
+      title: "อัตราการจัดทำ Advance Care Planning (Z718) ในผู้ป่วยประคับประคอง",
       description:
-        "ผู้ป่วย Z515 ที่ได้รับการบันทึก Family Meeting (Z718) ในช่วงเวลาที่เลือก",
+        "ผู้ป่วย Z515 ที่ได้รับการบันทึก Advance Care Planning (Z718) ในช่วงเวลาที่เลือก",
       numerator: palliativeFamily,
       denominator: palliativeTotal,
       numeratorLabel: "พบ Z718",
@@ -744,4 +743,174 @@ export async function getKpiDashboardData(
     cohorts,
     ctSummary,
   };
+}
+
+type DrilldownRawRow = RowDataPacket & {
+  hn: string;
+  fullName: string | null;
+  phone: string | null;
+  healthCenter: string | null;
+  lastVisit: string | Date | null;
+  met: number | string;
+};
+
+export async function getKpiIndicatorPatients(
+  indicatorId: string,
+  filters: KpiFilters,
+): Promise<KpiIndicatorPatientRow[]> {
+  const { sql: hcSql, params: hcParams } = buildHealthCenterCondition(
+    filters.healthCenterId,
+  );
+  const dates = [filters.startDate, filters.endDate];
+
+  const baseSelect = `
+    CONCAT_WS(' ', CONCAT_WS('', pt.pname, pt.fname), pt.lname) AS fullName,
+    COALESCE(
+      NULLIF(NULLIF(TRIM(pt.hometel), ''), '-'),
+      NULLIF(NULLIF(TRIM(pt.informtel), ''), '-')
+    ) AS phone,
+    (
+      SELECT TRIM(zn.rpst_name)
+      FROM zbm_rpst zr
+      JOIN zbm_rpst_name zn ON zn.rpst_id = zr.rpst_id
+      WHERE zr.chwpart = pt.chwpart
+        AND zr.amppart = pt.amppart
+        AND zr.tmbpart = pt.tmbpart
+        AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
+      ORDER BY zr.rpst_id, zn.rpst_name
+      LIMIT 1
+    ) AS healthCenter`;
+
+  let diagSql = anyTargetSql;
+  let metSql = "";
+  let metLabelYes = "เยี่ยมบ้านแล้ว";
+  let metLabelNo = "ยังไม่เยี่ยม";
+  let extraDateParams: string[] = [];
+
+  if (indicatorId.startsWith("coverage-")) {
+    const regId = indicatorId.replace("coverage-", "");
+    const def = registryDefs.find((d) => d.id === regId);
+    if (!def) return [];
+    diagSql = def.diagnosisSql;
+    const csFilter = def.psychOnly
+      ? "oc.ovst_community_service_type_id = 18"
+      : "oc.ovst_community_service_type_id BETWEEN 1 AND 103";
+    metSql = `EXISTS (
+      SELECT 1 FROM ovst_community_service oc
+      JOIN vn_stat ov2 ON ov2.vn = oc.vn
+      WHERE ov2.hn = agg.hn
+        AND COALESCE(DATE(oc.entry_datetime), ov2.vstdate) BETWEEN ? AND ?
+        AND ${csFilter}
+    )`;
+    extraDateParams = [...dates];
+  } else if (indicatorId === "overall-home-visit") {
+    diagSql = anyTargetSql;
+    metSql = `EXISTS (
+      SELECT 1 FROM ovst_community_service oc
+      JOIN vn_stat ov2 ON ov2.vn = oc.vn
+      WHERE ov2.hn = agg.hn
+        AND COALESCE(DATE(oc.entry_datetime), ov2.vstdate) BETWEEN ? AND ?
+        AND oc.ovst_community_service_type_id BETWEEN 1 AND 103
+    )`;
+    extraDateParams = [...dates];
+  } else if (indicatorId === "palliative-family-meeting") {
+    diagSql = palliativeDef.diagnosisSql;
+    metSql = `EXISTS (
+      SELECT 1 FROM vn_stat ov2
+      WHERE ov2.hn = agg.hn
+        AND ov2.vstdate BETWEEN ? AND ?
+        AND 'Z718' IN (ov2.pdx, ov2.dx0, ov2.dx1, ov2.dx2, ov2.dx3, ov2.dx4, ov2.dx5)
+    )`;
+    metLabelYes = "พบ Z718 แล้ว";
+    metLabelNo = "ยังไม่พบ Z718";
+    extraDateParams = [...dates];
+  } else if (indicatorId === "palliative-pain-score") {
+    diagSql = palliativeDef.diagnosisSql;
+    metSql = `EXISTS (
+      SELECT 1 FROM opdscreen os
+      WHERE os.hn = agg.hn
+        AND os.vstdate BETWEEN ? AND ?
+        AND os.hpi REGEXP 'PS[[:space:]:=]*(10|[0-9])[[:space:]]*/[[:space:]]*10'
+    )`;
+    metLabelYes = "ประเมิน PS แล้ว";
+    metLabelNo = "ยังไม่ประเมิน PS";
+    extraDateParams = [...dates];
+  } else if (indicatorId === "palliative-new-case") {
+    diagSql = palliativeDef.diagnosisSql;
+    metSql = `NOT EXISTS (
+      SELECT 1 FROM vn_stat ov2
+      WHERE ov2.hn = agg.hn
+        AND ov2.vstdate < ?
+        AND ${palliativeDef.diagnosisSql}
+    )`;
+    metLabelYes = "ผู้ป่วยรายใหม่";
+    metLabelNo = "ผู้ป่วยรายเก่า";
+    extraDateParams = [filters.startDate];
+  } else if (indicatorId === "ct-scan-utilization") {
+    return readHosxp(async (connection) => {
+      const [rows] = await connection.execute<DrilldownRawRow[]>(
+        `SELECT agg.hn, agg.lastVisit, ${baseSelect}, 1 AS met
+         FROM (
+           SELECT op.hn, MAX(op.vstdate) AS lastVisit
+           FROM opitemrece op
+           WHERE op.vstdate BETWEEN ? AND ?
+             AND ${ctScanIcodeSql}
+           GROUP BY op.hn
+         ) agg
+         JOIN patient pt ON pt.hn = agg.hn
+         WHERE 1=1 ${hcSql}
+         ORDER BY agg.lastVisit DESC
+         LIMIT 200`,
+        [...dates, ...hcParams],
+      );
+      return rows.map((r) => ({
+        hn: String(r.hn).trim(),
+        fullName: r.fullName?.trim() || "ไม่ระบุชื่อ",
+        phone: r.phone?.trim() || null,
+        healthCenter: r.healthCenter?.trim() || "นอกเขตบริการ",
+        lastVisit:
+          r.lastVisit instanceof Date
+            ? r.lastVisit.toISOString().slice(0, 10)
+            : String(r.lastVisit ?? "").slice(0, 10),
+        met: true,
+        metLabel: "ตรวจ CT Scan แล้ว",
+      }));
+    }, "kpi.drilldown.ct-scan");
+  } else {
+    return [];
+  }
+
+  return readHosxp(async (connection) => {
+    const [rows] = await connection.execute<DrilldownRawRow[]>(
+      `SELECT agg.hn, agg.lastVisit, ${baseSelect}, (${metSql}) AS met
+       FROM (
+         SELECT ov.hn, MAX(ov.vstdate) AS lastVisit
+         FROM vn_stat ov
+         WHERE ov.vstdate BETWEEN ? AND ?
+           AND ${diagSql}
+         GROUP BY ov.hn
+       ) agg
+       JOIN patient pt ON pt.hn = agg.hn
+       WHERE 1=1 ${hcSql}
+       ORDER BY met ASC, agg.lastVisit DESC
+       LIMIT 200`,
+      [...extraDateParams, ...dates, ...hcParams],
+    );
+
+    return rows.map((r) => {
+      const met = Number(r.met) === 1;
+      return {
+        hn: String(r.hn).trim(),
+        fullName: r.fullName?.trim() || "ไม่ระบุชื่อ",
+        phone: r.phone?.trim() || null,
+        healthCenter: r.healthCenter?.trim() || "นอกเขตบริการ",
+        lastVisit:
+          r.lastVisit instanceof Date
+            ? r.lastVisit.toISOString().slice(0, 10)
+            : String(r.lastVisit ?? "").slice(0, 10),
+        met,
+        metLabel: met ? metLabelYes : metLabelNo,
+      };
+    });
+  }, `kpi.drilldown.${indicatorId}`);
 }

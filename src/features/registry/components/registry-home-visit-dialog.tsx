@@ -41,7 +41,7 @@ import type {
 
 const filters = [
   { value: "all", label: "ทั้งหมด", icon: ListFilter },
-  { value: "family", label: "Family meeting (Z718)", icon: UsersRound },
+  { value: "family", label: "Advance Care Planning (Z718)", icon: UsersRound },
 ] as const;
 
 export function RegistryHomeVisitDialog({

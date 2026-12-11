@@ -122,7 +122,7 @@ export async function getHomeVisitSheetData(
             WHERE zr.chwpart = pt.chwpart
               AND zr.amppart = pt.amppart
               AND zr.tmbpart = pt.tmbpart
-              AND zr.moopart = pt.moopart
+              AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
             ORDER BY zr.rpst_id, zn.rpst_name
             LIMIT 1
           ) AS healthCenter,

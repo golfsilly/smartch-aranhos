@@ -3,8 +3,12 @@
 import { isDate } from "@/features/palliative/lib/search-dates";
 import { requireSession } from "@/lib/auth/session";
 import { revalidateTag } from "next/cache";
-import { getKpiDashboardData } from "./queries";
-import type { KpiDashboardData, KpiFilters } from "./types";
+import { getKpiDashboardData, getKpiIndicatorPatients } from "./queries";
+import type {
+  KpiDashboardData,
+  KpiFilters,
+  KpiIndicatorPatientRow,
+} from "./types";
 
 export type KpiActionResponse =
   | { status: "success"; data: KpiDashboardData }
@@ -45,6 +49,37 @@ export async function loadKpiDashboard(
       status: "error",
       message:
         "ไม่สามารถคำนวณข้อมูล KPI จาก HOSxP ได้ กรุณาลองใหม่หรือติดต่อผู้ดูแลระบบ",
+    };
+  }
+}
+
+export type KpiDrilldownResponse =
+  | { status: "success"; rows: KpiIndicatorPatientRow[] }
+  | { status: "error"; message: string };
+
+export async function loadKpiIndicatorPatients(
+  indicatorId: string,
+  filters: KpiFilters,
+): Promise<KpiDrilldownResponse> {
+  await requireSession();
+
+  if (
+    !indicatorId ||
+    indicatorId.length > 64 ||
+    !isDate(filters.startDate) ||
+    !isDate(filters.endDate) ||
+    filters.startDate > filters.endDate
+  ) {
+    return { status: "error", message: "เงื่อนไขดึงรายชื่อผู้ป่วยไม่ถูกต้อง" };
+  }
+
+  try {
+    const rows = await getKpiIndicatorPatients(indicatorId, filters);
+    return { status: "success", rows };
+  } catch {
+    return {
+      status: "error",
+      message: "ไม่สามารถโหลดรายชื่อผู้ป่วยจาก HOSxP ได้",
     };
   }
 }

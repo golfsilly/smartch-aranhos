@@ -84,6 +84,7 @@ export function PatientSummary({
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
+            nativeButton={false}
             render={
               <Link
                 href={`/patient-emr/home-visit-sheet?hn=${encodeURIComponent(patient.hn)}`}
@@ -98,6 +99,7 @@ export function PatientSummary({
           </Button>
           {safetySignalCount > 0 && (
             <Button
+              nativeButton={false}
               render={<a href="#patient-safety-signals" />}
               variant="outline"
               size="sm"

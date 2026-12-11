@@ -1,12 +1,13 @@
 "use client";
 
 import { formatBuddhistDate } from "@/lib/dates";
-import { BarChart3, Building2, UsersRound } from "lucide-react";
+import { BarChart3, Building2, UsersRound, X } from "lucide-react";
 import { useId } from "react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   LabelList,
   ResponsiveContainer,
   Tooltip,
@@ -30,13 +31,18 @@ type TooltipPayloadItem = {
 function RpstTooltip({
   active,
   payload,
+  interactive,
+  selectedName,
 }: {
   active?: boolean;
   payload?: readonly TooltipPayloadItem[];
+  interactive?: boolean;
+  selectedName?: string | null;
 }) {
   if (!active || !payload?.length) return null;
   const item = payload[0]?.payload;
   if (!item) return null;
+  const isSelected = selectedName === item.name;
 
   return (
     <div className="rounded-xl border border-primary/15 bg-popover px-3.5 py-2.5 text-xs text-popover-foreground shadow-lg shadow-primary/10">
@@ -51,6 +57,13 @@ function RpstTooltip({
           {numberFormat.format(item.count)} ราย
         </span>
       </p>
+      {interactive && (
+        <p className="mt-1 text-[0.6875rem] font-medium text-primary/80">
+          {isSelected
+            ? "คลิกอีกครั้งเพื่อแสดงทั้งหมด"
+            : "คลิกแท่งกราฟเพื่อกรองตารางด้านล่าง"}
+        </p>
+      )}
     </div>
   );
 }
@@ -61,16 +74,21 @@ export function RpstBarChart({
   emptyMessage = "ไม่พบข้อมูลผู้ป่วยสำหรับแสดงกราฟในช่วงเงื่อนไขที่เลือก",
   startDate,
   endDate,
+  selectedName = null,
+  onSelectName,
 }: {
   data: RpstCountDatum[];
   title: string;
   emptyMessage?: string;
   startDate?: string;
   endDate?: string;
+  selectedName?: string | null;
+  onSelectName?: (name: string | null) => void;
 }) {
   const titleId = useId();
   const totalPatients = data.reduce((sum, item) => sum + item.count, 0);
   const minChartWidth = Math.max(520, data.length * 76);
+  const interactive = Boolean(onSelectName);
 
   return (
     <section
@@ -93,12 +111,23 @@ export function RpstBarChart({
               <p className="mt-0.5 text-xs text-muted-foreground">
                 ช่วงวันที่ {formatBuddhistDate(startDate)} –{" "}
                 {formatBuddhistDate(endDate)} · หน่วย: ราย
+                {interactive && " · คลิกแท่งกราฟเพื่อกรองตาราง"}
               </p>
             )}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          {selectedName && onSelectName && (
+            <button
+              type="button"
+              onClick={() => onSelectName(null)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary px-2.5 py-1.5 font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+            >
+              กำลังกรอง: {selectedName}
+              <X aria-hidden="true" className="size-3.5" />
+            </button>
+          )}
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 py-1.5 font-semibold text-primary tabular-nums">
             <UsersRound aria-hidden="true" className="size-3.5" />
             รวม {numberFormat.format(totalPatients)} ราย
@@ -161,7 +190,12 @@ export function RpstBarChart({
                 />
                 <Tooltip
                   cursor={{ fill: "var(--muted)", fillOpacity: 0.45 }}
-                  content={<RpstTooltip />}
+                  content={
+                    <RpstTooltip
+                      interactive={interactive}
+                      selectedName={selectedName}
+                    />
+                  }
                 />
                 <Bar
                   dataKey="count"
@@ -169,7 +203,33 @@ export function RpstBarChart({
                   fill="var(--chart-1)"
                   radius={[8, 8, 0, 0]}
                   maxBarSize={48}
+                  cursor={interactive ? "pointer" : undefined}
+                  onClick={(barData) => {
+                    if (!onSelectName) return;
+                    const clickedName =
+                      typeof barData?.name === "string"
+                        ? barData.name
+                        : typeof barData?.payload?.name === "string"
+                          ? barData.payload.name
+                          : null;
+                    if (!clickedName) return;
+                    onSelectName(
+                      selectedName === clickedName ? null : clickedName,
+                    );
+                  }}
                 >
+                  {data.map((entry) => {
+                    const dimmed = Boolean(
+                      selectedName && entry.name !== selectedName,
+                    );
+                    return (
+                      <Cell
+                        key={entry.id || entry.name}
+                        fill="var(--chart-1)"
+                        fillOpacity={dimmed ? 0.3 : 1}
+                      />
+                    );
+                  })}
                   <LabelList
                     dataKey="count"
                     position="top"

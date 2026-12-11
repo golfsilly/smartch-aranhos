@@ -141,7 +141,7 @@ export async function getEclaimGapData(
       WHERE zr.chwpart = pt.chwpart
         AND zr.amppart = pt.amppart
         AND zr.tmbpart = pt.tmbpart
-        AND zr.moopart = pt.moopart
+        AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
         AND CAST(zr.rpst_id AS CHAR) = ?
     )`);
     params.push(filters.healthCenterId);
@@ -192,7 +192,7 @@ export async function getEclaimGapData(
           WHERE zr.chwpart = pt.chwpart
             AND zr.amppart = pt.amppart
             AND zr.tmbpart = pt.tmbpart
-            AND zr.moopart = pt.moopart
+            AND LPAD(TRIM(zr.moopart), 2, '0') = LPAD(TRIM(pt.moopart), 2, '0')
           ORDER BY zr.rpst_id, zn.rpst_name
           LIMIT 1
         ) AS healthCenter,
@@ -308,7 +308,7 @@ export async function getEclaimGapData(
       raw.hipdataCode,
       raw.pttypeName,
     );
-    const healthCenter = raw.healthCenter?.trim() || "นอกเขต / ไม่ระบุ รพ.สต.";
+    const healthCenter = raw.healthCenter?.trim() || "นอกเขตบริการ";
     const homeVisitCount = Number(raw.homeVisitCount) || 0;
     const reimbursedAmount = claim ? Math.round(claim.amount * 100) / 100 : 0;
 
