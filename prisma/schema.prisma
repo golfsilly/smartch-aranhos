@@ -1,0 +1,171 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "./generated"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum UserRole {
+  admin
+  doctor
+  nurse
+  user
+}
+
+model User {
+  id            String       @id
+  name          String
+  email         String       @unique
+  emailVerified Boolean      @default(false)
+  image         String?      @db.Text
+  username      String?      @unique
+  role          UserRole     @default(user)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  profile       UserProfile?
+}
+
+model UserProfile {
+  userId        String    @id
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  position      String?   @db.VarChar(100)
+  positionLevel String?   @db.VarChar(100)
+  nationalId    String?   @db.Char(13)
+  phone         String?   @db.VarChar(16)
+  birthDate     DateTime? @db.Date
+}
+
+model Session {
+  id        String   @id
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?  @db.Text
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  idToken               String?   @db.Text
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?   @db.Text
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String   @db.Text
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+}
+
+enum DbTarget {
+  hosxp
+  rcm
+}
+
+enum DbRoutingMode {
+  slave
+  auto
+  master
+}
+
+model DatabaseTargetConfig {
+  target            DbTarget      @id
+  mode              DbRoutingMode @default(slave)
+  slaveHost         String?       @db.VarChar(191)
+  slavePort         Int?
+  slaveDatabase     String?       @db.VarChar(100)
+  slaveUser         String?       @db.VarChar(100)
+  slavePasswordEnc  String?       @db.Text
+  slaveCharset      String?       @db.VarChar(40)
+  slaveConnLimit    Int?
+  masterHost        String?       @db.VarChar(191)
+  masterPort        Int?
+  masterDatabase    String?       @db.VarChar(100)
+  masterUser        String?       @db.VarChar(100)
+  masterPasswordEnc String?       @db.Text
+  masterCharset     String?       @db.VarChar(40)
+  masterConnLimit   Int?
+  updatedById       String?
+  updatedByName     String?       @db.VarChar(191)
+  updatedAt         DateTime      @updatedAt
+}
+
+model DatabaseSwitchLog {
+  id           String         @id
+  target       DbTarget
+  action       String         @db.VarChar(40)
+  previousMode DbRoutingMode?
+  nextMode     DbRoutingMode?
+  summary      String         @db.VarChar(255)
+  reason       String?        @db.VarChar(255)
+  actorId      String
+  actorName    String         @db.VarChar(191)
+  createdAt    DateTime       @default(now())
+
+  @@index([target, createdAt])
+  @@index([createdAt])
+}
+
+enum AccessAuditAction {
+  emr_view
+  emr_search
+  home_visit_view
+  home_visit_print
+  export_csv
+  eclaim_gap_view
+  action_queue_view
+}
+
+model AccessAuditLog {
+  id          String            @id
+  action      AccessAuditAction
+  resource    String            @db.VarChar(80)
+  targetHn    String?           @db.VarChar(32)
+  targetLabel String?           @db.VarChar(191)
+  detail      String?           @db.VarChar(500)
+  actorId     String            @db.VarChar(64)
+  actorName   String            @db.VarChar(191)
+  actorRole   UserRole          @default(user)
+  ipAddress   String?           @db.VarChar(64)
+  userAgent   String?           @db.VarChar(255)
+  createdAt   DateTime          @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetHn, createdAt])
+  @@index([action, createdAt])
+}
